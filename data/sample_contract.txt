@@ -1,0 +1,30 @@
+MASTER SERVICES AGREEMENT (SAMPLE)
+
+1. TERM. This Agreement commences on the Effective Date and continues for an
+initial term of two (2) years, after which it automatically renews for successive
+one (1) year terms unless either party gives written notice of non-renewal at
+least sixty (60) days before the end of the then-current term.
+
+2. TERMINATION. Either party may terminate this Agreement for material breach if
+the breaching party fails to cure the breach within thirty (30) days after written
+notice. Either party may terminate for convenience upon ninety (90) days written
+notice. Upon termination, Client shall pay all fees accrued through the effective
+date of termination.
+
+3. CONFIDENTIALITY. Each party shall protect the other party's Confidential
+Information using at least the same degree of care it uses for its own confidential
+information, and in no event less than reasonable care. Confidentiality obligations
+survive termination for a period of five (5) years.
+
+4. LIMITATION OF LIABILITY. Except for breaches of confidentiality or indemnification
+obligations, neither party's aggregate liability shall exceed the fees paid by Client
+in the twelve (12) months preceding the claim. Neither party is liable for indirect,
+incidental, or consequential damages.
+
+5. GOVERNING LAW. This Agreement is governed by the laws of the State of Delaware,
+without regard to its conflict-of-laws principles. The parties consent to the
+exclusive jurisdiction of the state and federal courts located in Delaware.
+
+6. INDEMNIFICATION. Each party shall indemnify and hold harmless the other party
+from third-party claims arising out of the indemnifying party's negligence, willful
+misconduct, or breach of this Agreement.
