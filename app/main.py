@@ -1,16 +1,20 @@
-"""FastAPI application exposing ingest, search, and RAG-chat endpoints."""
+"""FastAPI application: ingest, search, RAG-chat endpoints, and the web UI."""
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from .db import close_pool, get_pool
-from .ingest import ingest_document
+from .ingest import extract_text, ingest_document
 from .models import (
     AskRequest,
     AskResponse,
+    DocumentListResponse,
+    DocumentSummary,
     IngestResponse,
     IngestTextRequest,
     SearchRequest,
@@ -18,6 +22,11 @@ from .models import (
 )
 from .rag import answer_question
 from .search import search
+
+STATIC_DIR = Path(__file__).parent / "static"
+
+# Anything else we have no text extractor for.
+ALLOWED_SUFFIXES = {".txt", ".md", ".pdf"}
 
 
 @asynccontextmanager
@@ -33,6 +42,8 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
 @app.get("/health")
@@ -57,6 +68,84 @@ async def ingest(req: IngestTextRequest) -> IngestResponse:
     return IngestResponse(document_id=doc_id, chunks_ingested=n)
 
 
+@app.post("/ingest/file", response_model=IngestResponse)
+async def ingest_file(
+    file: UploadFile = File(...),
+    title: str | None = Form(default=None),
+) -> IngestResponse:
+    """Upload a .txt/.md/.pdf and ingest it. Source is the filename."""
+    filename = file.filename or "upload"
+    suffix = Path(filename).suffix.lower()
+    if suffix not in ALLOWED_SUFFIXES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file type {suffix or '(none)'}. "
+            f"Allowed: {', '.join(sorted(ALLOWED_SUFFIXES))}.",
+        )
+
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+
+    try:
+        text = extract_text(filename, data)
+    except Exception as e:  # malformed PDF, bad encoding, ...
+        raise HTTPException(status_code=400, detail=f"Could not read {filename}: {e}")
+
+    try:
+        doc_id, n = await ingest_document(
+            source=filename,
+            content=text,
+            title=title or Path(filename).stem,
+            metadata={"filename": filename, "upload": True},
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return IngestResponse(document_id=doc_id, chunks_ingested=n)
+
+
+@app.get("/documents", response_model=DocumentListResponse)
+async def list_documents() -> DocumentListResponse:
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            """
+            SELECT d.id, d.source, d.title, d.metadata, d.created_at,
+                   COUNT(c.id) AS chunk_count
+            FROM documents d
+            LEFT JOIN chunks c ON c.document_id = d.id
+            GROUP BY d.id
+            ORDER BY d.created_at DESC
+            """
+        )
+    return DocumentListResponse(
+        documents=[
+            DocumentSummary(
+                id=r["id"],
+                source=r["source"],
+                title=r["title"],
+                chunk_count=r["chunk_count"],
+                created_at=r["created_at"],
+                metadata=dict(r["metadata"]) if r["metadata"] else {},
+            )
+            for r in rows
+        ]
+    )
+
+
+@app.delete("/documents/{document_id}")
+async def delete_document(document_id: int) -> dict:
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        # Chunks go with it via ON DELETE CASCADE.
+        deleted = await conn.fetchval(
+            "DELETE FROM documents WHERE id = $1 RETURNING id", document_id
+        )
+    if deleted is None:
+        raise HTTPException(status_code=404, detail=f"No document with id {document_id}.")
+    return {"deleted": deleted}
+
+
 @app.post("/search", response_model=SearchResponse)
 async def search_endpoint(req: SearchRequest) -> SearchResponse:
     hits = await search(req.query, k=req.k)
@@ -68,59 +157,6 @@ async def ask(req: AskRequest) -> AskResponse:
     return await answer_question(req.question, k=req.k)
 
 
-@app.get("/", response_class=HTMLResponse)
-async def home() -> str:
-    return _INDEX_HTML
-
-
-_INDEX_HTML = """<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>LegalAssist</title>
-  <style>
-    :root { color-scheme: light dark; }
-    body { font-family: system-ui, sans-serif; max-width: 780px; margin: 2rem auto; padding: 0 1rem; }
-    h1 { margin-bottom: .25rem; }
-    p.sub { color: #888; margin-top: 0; }
-    textarea { width: 100%; min-height: 80px; font: inherit; padding: .6rem; box-sizing: border-box; }
-    button { font: inherit; padding: .5rem 1rem; cursor: pointer; margin-top: .5rem; }
-    #answer { white-space: pre-wrap; margin-top: 1.5rem; padding: 1rem; border: 1px solid #8884; border-radius: 8px; }
-    .cite { font-size: .85rem; color: #888; margin-top: 1rem; }
-    .cite li { margin: .2rem 0; }
-  </style>
-</head>
-<body>
-  <h1>LegalAssist</h1>
-  <p class="sub">Ask a question. Answers are grounded in your ingested legal documents.</p>
-  <textarea id="q" placeholder="e.g. What are the termination clauses in the master services agreement?"></textarea>
-  <div><button onclick="ask()">Ask</button></div>
-  <div id="answer" hidden></div>
-  <ol id="cites" class="cite"></ol>
-  <script>
-    async function ask() {
-      const q = document.getElementById('q').value.trim();
-      if (!q) return;
-      const ansEl = document.getElementById('answer');
-      const citesEl = document.getElementById('cites');
-      ansEl.hidden = false; ansEl.textContent = 'Thinking…'; citesEl.innerHTML = '';
-      try {
-        const r = await fetch('/ask', {
-          method: 'POST', headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({ question: q })
-        });
-        const data = await r.json();
-        ansEl.textContent = data.answer || '(no answer)';
-        for (const c of (data.citations || [])) {
-          const li = document.createElement('li');
-          li.textContent = `${c.marker} ${c.title || c.source} (score ${c.score.toFixed(3)})`;
-          citesEl.appendChild(li);
-        }
-      } catch (e) {
-        ansEl.textContent = 'Error: ' + e;
-      }
-    }
-  </script>
-</body>
-</html>"""
+@app.get("/", include_in_schema=False)
+async def home() -> FileResponse:
+    return FileResponse(STATIC_DIR / "index.html")

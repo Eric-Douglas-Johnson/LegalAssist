@@ -33,7 +33,8 @@ app/
   search.py      # cosine KNN over chunks
   rag.py         # retrieve + grounded LLM answer with citations
   models.py      # request/response schemas
-  main.py        # FastAPI app: /ask /search /ingest /health + web UI at /
+  main.py        # FastAPI app: /ask /search /ingest /documents /health + UI
+  static/        # the web UI (plain HTML/CSS/JS, no build step)
 schema.sql       # tables, HNSW vector index, FTS index
 scripts/init_db.py  # apply schema.sql
 data/            # put your .txt/.md/.pdf documents here
@@ -111,7 +112,24 @@ curl -s http://localhost:8000/search -H "Content-Type: application/json" \
 # Ingest text directly
 curl -s http://localhost:8000/ingest -H "Content-Type: application/json" \
   -d '{"source": "memo-1", "title": "Client memo", "content": "..."}'
+
+# Upload a file (.txt, .md, .pdf)
+curl -s http://localhost:8000/ingest/file -F "file=@data/sample_contract.txt"
+
+# List / delete ingested documents
+curl -s http://localhost:8000/documents
+curl -s -X DELETE http://localhost:8000/documents/1
 ```
+
+### Web UI
+
+`http://localhost:8000/` serves a three-tab interface:
+
+- **Ask** - question in, grounded answer out; the `[n]` markers in the answer are
+  clickable and jump to the source passage they came from.
+- **Search** - raw vector search, showing each passage with its similarity score.
+- **Library** - drag-and-drop upload (or paste text), plus the list of ingested
+  documents with chunk counts and a delete action.
 
 ## Notes & next steps
 

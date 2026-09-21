@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import io
 from pathlib import Path
 
 from .chunking import chunk_text
@@ -59,15 +60,23 @@ async def ingest_document(
     return document_id, len(chunks)
 
 
-def read_file(path: Path) -> str:
-    """Read text from a .txt/.md file or extract text from a .pdf."""
-    suffix = path.suffix.lower()
-    if suffix == ".pdf":
+def extract_text(filename: str, data: bytes) -> str:
+    """Extract text from raw file bytes, dispatching on extension.
+
+    Shared by the CLI (which reads from disk) and the upload endpoint (which
+    only ever has the bytes).
+    """
+    if Path(filename).suffix.lower() == ".pdf":
         from pypdf import PdfReader
 
-        reader = PdfReader(str(path))
+        reader = PdfReader(io.BytesIO(data))
         return "\n\n".join(page.extract_text() or "" for page in reader.pages)
-    return path.read_text(encoding="utf-8", errors="replace")
+    return data.decode("utf-8", errors="replace")
+
+
+def read_file(path: Path) -> str:
+    """Read text from a .txt/.md file or extract text from a .pdf."""
+    return extract_text(path.name, path.read_bytes())
 
 
 async def _ingest_paths(paths: list[Path], title: str | None) -> None:

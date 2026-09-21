@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LegalAssist</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">§</span>
+      <div>
+        <h1>LegalAssist</h1>
+        <p class="tagline">Grounded answers over your legal documents</p>
+      </div>
+    </div>
+    <div class="status" id="status" title="Backend status">
+      <span class="dot" id="statusDot"></span>
+      <span id="statusText">checking…</span>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" data-view="ask" aria-selected="true">Ask</button>
+    <button class="tab" role="tab" data-view="search" aria-selected="false">Search</button>
+    <button class="tab" role="tab" data-view="library" aria-selected="false">Library</button>
+  </nav>
+
+  <main>
+    <!-- ── Ask ───────────────────────────────────────────────── -->
+    <section id="view-ask" class="view">
+      <form id="askForm" class="card">
+        <label class="field">
+          <span class="label">Question</span>
+          <textarea id="question" rows="3" required
+            placeholder="e.g. What are the termination clauses in the master services agreement?"></textarea>
+        </label>
+        <div class="row">
+          <label class="inline">
+            <span class="label">Passages</span>
+            <input type="number" id="askK" min="1" max="50" placeholder="6" />
+          </label>
+          <span class="hint">Cmd/Ctrl + Enter to submit</span>
+          <button type="submit" class="primary" id="askBtn">Ask</button>
+        </div>
+      </form>
+
+      <div id="askError" class="error" hidden></div>
+
+      <div id="askResult" hidden>
+        <article class="card answer">
+          <h2 class="card-title">Answer</h2>
+          <div id="answer" class="prose"></div>
+        </article>
+
+        <section class="card">
+          <h2 class="card-title">Sources <span id="citeCount" class="count"></span></h2>
+          <ol id="citations" class="citations"></ol>
+        </section>
+      </div>
+
+      <div id="askEmpty" class="empty">
+        Ask a question to see an answer with citations back to the source passages.
+      </div>
+    </section>
+
+    <!-- ── Search ────────────────────────────────────────────── -->
+    <section id="view-search" class="view" hidden>
+      <form id="searchForm" class="card">
+        <label class="field">
+          <span class="label">Query</span>
+          <input type="text" id="query" required placeholder="e.g. indemnification cap" />
+        </label>
+        <div class="row">
+          <label class="inline">
+            <span class="label">Results</span>
+            <input type="number" id="searchK" min="1" max="50" placeholder="6" />
+          </label>
+          <span class="hint">Raw vector similarity — no model in the loop</span>
+          <button type="submit" class="primary" id="searchBtn">Search</button>
+        </div>
+      </form>
+
+      <div id="searchError" class="error" hidden></div>
+      <div id="hits" class="hits"></div>
+      <div id="searchEmpty" class="empty">
+        Search returns the passages nearest your query by cosine similarity.
+      </div>
+    </section>
+
+    <!-- ── Library ───────────────────────────────────────────── -->
+    <section id="view-library" class="view" hidden>
+      <div class="card">
+        <h2 class="card-title">Add a document</h2>
+
+        <div id="drop" class="dropzone" tabindex="0" role="button"
+             aria-label="Choose a file to upload">
+          <strong>Drop a file here</strong>
+          <span>or click to browse — .txt, .md, .pdf</span>
+          <input type="file" id="fileInput" accept=".txt,.md,.pdf" hidden />
+        </div>
+
+        <details class="paste">
+          <summary>Paste text instead</summary>
+          <form id="pasteForm">
+            <label class="field">
+              <span class="label">Source <em>(identifier — re-using one replaces it)</em></span>
+              <input type="text" id="pasteSource" required placeholder="nda-acme-2026.txt" />
+            </label>
+            <label class="field">
+              <span class="label">Title <em>(optional)</em></span>
+              <input type="text" id="pasteTitle" placeholder="Mutual NDA — Acme" />
+            </label>
+            <label class="field">
+              <span class="label">Content</span>
+              <textarea id="pasteContent" rows="8" required placeholder="Paste document text…"></textarea>
+            </label>
+            <div class="row end">
+              <button type="submit" class="primary">Ingest text</button>
+            </div>
+          </form>
+        </details>
+
+        <div id="uploadStatus" class="notice" hidden></div>
+      </div>
+
+      <section class="card">
+        <h2 class="card-title">
+          Documents <span id="docCount" class="count"></span>
+          <button id="refreshDocs" class="ghost" type="button">Refresh</button>
+        </h2>
+        <div id="docsError" class="error" hidden></div>
+        <div id="docs"></div>
+      </section>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,6 +1,8 @@
 """Pydantic request/response models for the API."""
 from __future__ import annotations
 
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 
@@ -46,9 +48,23 @@ class Citation(BaseModel):
     document_id: int
     source: str
     title: str | None
+    content: str = Field(..., description="The passage the answer was grounded in.")
     score: float
 
 
 class AskResponse(BaseModel):
     answer: str
     citations: list[Citation]
+
+
+class DocumentSummary(BaseModel):
+    id: int
+    source: str
+    title: str | None
+    chunk_count: int
+    created_at: datetime
+    metadata: dict
+
+
+class DocumentListResponse(BaseModel):
+    documents: list[DocumentSummary]

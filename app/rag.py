@@ -60,6 +60,7 @@ async def answer_question(question: str, k: int | None = None) -> AskResponse:
             document_id=h.document_id,
             source=h.source,
             title=h.title,
+            content=h.content,
             score=h.score,
         )
         for i, h in enumerate(hits, start=1)
